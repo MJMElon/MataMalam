@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-11-27j';
+const APP_VERSION = '2026-11-30a';
 
 let activeStream = null;
 
@@ -3389,6 +3389,24 @@ function mergeRemoteLogs(remoteLogs) {
   return changed;
 }
 
+// The office cleared the Mata Malam history (shared/RUN_ME_clear_mata_malam_history.sql in the AI
+// System). The database rows are gone; this takes the same records off this phone, which keeps its
+// own copy, so History starts again from the moment of the clear. A record made after it is kept.
+// The tracking start moves to the clear too, so the nights before it do not come back as missed.
+function applyLogsCleared(stamp) {
+  if (!stamp || stamp === localStorage.getItem('mata_malam_logs_cleared_at')) return;
+  const cut = Date.parse(stamp);
+  if (!Number.isFinite(cut)) return;
+  const logs = getLogs();
+  const kept = logs.filter(log => {
+    const at = Date.parse(log.submittedAt || log.recordedAt || '');
+    return Number.isFinite(at) && at > cut;
+  });
+  localStorage.setItem('mata_malam_logs', JSON.stringify(kept));
+  if (getTrackingStart() < cut) localStorage.setItem('mata_malam_tracking_start', String(cut));
+  localStorage.setItem('mata_malam_logs_cleared_at', stamp);
+}
+
 let syncing = false;
 let syncStartedAt = 0;
 let syncTimer = null;
@@ -3463,6 +3481,7 @@ async function syncNow({ manual = false } = {}) {
       if (state.settings_at && state.settings_at !== localStorage.getItem('mata_malam_settings_at')) {
         applyRemoteSettings(state.settings, state.settings_at);
       }
+      applyLogsCleared(state.logs_cleared_at);
       mergeRemoteLogs(state.logs);
       localStorage.setItem('mata_malam_last_sync', String(Date.now()));
     }
