@@ -2713,3 +2713,59 @@ main > .header-row2 {
   font-size: 0.8rem;
 }
 .celebrate-next:empty { display: none; }
+
+/* To-Do card with two buttons: Start Patrol (green, wider) and Can't Patrol (amber) */
+#todo-list .task-item.task-card { display: block; cursor: default; }
+.task-card-top { display: flex; align-items: center; gap: 0.85rem; }
+.task-card-top > .task-location { flex: 1 1 auto; min-width: 0; }
+.task-card-top > .task-time { flex-shrink: 0; }
+.task-buttons { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.5rem; margin-top: 0.75rem; }
+.task-buttons.task-buttons-one { grid-template-columns: 1fr; }
+.task-btn { display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 44px; padding: 0.55rem 0.4rem; border-radius: 12px; border: 1px solid transparent; font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; line-height: 1.15; }
+.task-btn svg { flex-shrink: 0; }
+.task-btn-go { background: #238636; color: #fff; }
+.task-btn-go:active { background: #2ea043; }
+.task-btn-cant { background: #2b2111; color: #f2b84b; border-color: #6b4f1d; }
+.task-btn-cant:active { background: #3a2c14; }
+/* English is longer: the two share the width equally so neither label wraps */
+html[lang="en"] .task-buttons:not(.task-buttons-one) { grid-template-columns: 1fr 1fr; }
+
+/* Can't Patrol page */
+.np-sheet { gap: 0.8rem; }
+.np-task { font-size: 1.15rem; font-weight: 700; }
+.np-sub { color: var(--text-muted); font-size: 0.88rem; margin-top: -0.6rem; }
+.np-reasons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.np-reason { border: 1px solid var(--border-color); background: transparent; color: var(--text-main); border-radius: 12px; padding: 0.6rem 0.9rem; font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer; }
+.np-reason[aria-checked="true"] { border-color: #f2b84b; background: #2b2111; color: #f2b84b; }
+.np-cam { position: relative; height: 240px; max-height: 36vh; border-radius: 14px; overflow: hidden; background: #000; border: 1px solid var(--border-color); }
+.np-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.np-rec { position: absolute; left: 10px; top: 10px; background: rgba(0, 0, 0, 0.6); border-radius: 8px; padding: 4px 9px; font-size: 0.85rem; font-weight: 700; color: #fff; }
+.np-rec i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #f85149; margin-right: 6px; animation: npblink 1s steps(2, start) infinite; }
+@keyframes npblink { to { visibility: hidden; } }
+.np-rec[hidden], .np-bar[hidden] { display: none; }
+.np-cam-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; color: var(--text-muted); font-size: 0.9rem; pointer-events: none; }
+.np-cam-status:empty { display: none; }
+.np-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255, 255, 255, 0.15); }
+.np-bar span { display: block; height: 100%; width: 0; background: #f2b84b; transition: width 0.2s linear; }
+.np-record { width: 100%; background: #21262d; color: var(--text-main); border: 1px solid var(--border-color); }
+.np-record:disabled { color: var(--text-muted); opacity: 1; }
+.np-gps { border: 1px solid var(--border-color); border-radius: 12px; padding: 0.65rem 0.8rem; font-size: 0.9rem; }
+.np-gps b { color: #3fb950; }
+.np-gps .np-gps-bad { color: #f85149; }
+.np-gps small { display: block; color: var(--text-muted); }
+.np-submit { width: 100%; padding: 0.85rem; font-size: 1rem; background: #f2b84b; color: #1a1206; }
+.np-submit:disabled { background: #21262d; color: #6e7681; border: 1px dashed var(--border-color); cursor: not-allowed; }
+.np-note { text-align: center; font-size: 0.82rem; color: var(--text-muted); }
+.np-note:empty { display: none; }
+
+/* History: a task answered with Can't Patrol */
+#done-list .hcard-np { border-left-color: #f2b84b; }
+.hcard-np .hcard-status { color: #f2b84b; background-color: rgba(242, 184, 75, 0.14); }
+.hcard-pins .np-video-btn { grid-column: 1 / -1; justify-self: start; white-space: nowrap; margin-top: 0; }
+.np-video-btn { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; padding: 0.45rem 0.8rem; border-radius: 10px; border: 1px solid #6b4f1d; background: #2b2111; color: #f2b84b; font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.photo-viewer video { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: #000; }
+/* The page fills the screen like the round sheet, and its buttons are its own colours */
+#np-sheet .sheet { height: 100%; border-radius: 0; }
+#np-sheet .np-record { background: #21262d; color: var(--text-main); border: 1px solid var(--border-color); }
+#np-sheet .np-submit { background: #f2b84b; color: #1a1206; border: 0; }
+#np-sheet .np-submit:disabled { background: #21262d; color: #6e7681; border: 1px dashed var(--border-color); }
