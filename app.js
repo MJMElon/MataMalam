@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-01b';
+const APP_VERSION = '2026-12-01c';
 
 let activeStream = null;
 
@@ -1439,8 +1439,20 @@ function renderHistory(now = Date.now()) {
 }
 
 // Keeps the To-Do List in step with the clock: shows tasks as they open and expires them at the deadline
+// A pinned task's road track ends with its time: when the window closes the track stops and is saved
+// by itself (the pins not captured stay Not done), so a forgotten track never runs on into the night.
+function roundWindowClosed(round, now = Date.now()) {
+  return !!round && now >= getTaskWindow(round.date, round.time).closesAt;
+}
+function endExpiredRoundTrack(now = Date.now()) {
+  if (!activeRoute || !activeRoute.round || !roundWindowClosed(activeRoute.round, now)) return false;
+  stopRouteTracking();
+  return true;
+}
+
 function refreshTaskSchedule() {
   const now = Date.now();
+  endExpiredRoundTrack(now);
   if (pendingTask && now >= pendingTask.closesAt) {
     closeSubmitSheet();
     alert(currentLang === 'BM'
@@ -3221,8 +3233,9 @@ async function resumeActiveRoute() {
       localStorage.removeItem('mata_malam_active_route');
       return;
     }
-    // A recording left running for more than 12 hours is ended at its last GPS point
-    if (Date.now() - route.startedAt > 12 * 60 * 60 * 1000) {
+    // A recording left running for more than 12 hours, or a pinned task's whose time is up while the
+    // app was closed, is ended at its last GPS point
+    if (Date.now() - route.startedAt > 12 * 60 * 60 * 1000 || (route.round && roundWindowClosed(route.round))) {
       const last = route.points[route.points.length - 1];
       route.endedAt = last ? last[2] : route.startedAt;
       await saveRoute(route);
