@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-01c';
+const APP_VERSION = '2026-12-01d';
 
 let activeStream = null;
 
@@ -1453,6 +1453,7 @@ function endExpiredRoundTrack(now = Date.now()) {
 function refreshTaskSchedule() {
   const now = Date.now();
   endExpiredRoundTrack(now);
+  applyPendingUpdate();
   if (pendingTask && now >= pendingTask.closesAt) {
     closeSubmitSheet();
     alert(currentLang === 'BM'
@@ -3577,8 +3578,15 @@ function enterApp() {
   renderUser();
   renderTasks();
   renderSyncStatus();
-  resumeActiveRoute();
+  Promise.resolve(resumeActiveRoute()).then(reopenRoundAfterUpdate);
   syncNow();
+}
+
+function reopenRoundAfterUpdate() {
+  let round = null;
+  try { round = JSON.parse(sessionStorage.getItem('mata_malam_reopen_round')); sessionStorage.removeItem('mata_malam_reopen_round'); } catch (err) {}
+  if (!round || !round.location || roundWindowClosed(round)) return;
+  openRoundSheet(round);
 }
 
 // Only people the office allows may change the locations and times; everybody else reads them
@@ -3945,21 +3953,30 @@ async function checkForUpdate() {
     // Already reloaded for this version once: don't loop if the files are out of step
     if (new URL(location.href).searchParams.get('v') === version) return;
     pendingUpdateVersion = version;
-    // Don't interrupt a task in progress or a road track being recorded
-    const busy = activeRoute || !document.getElementById('submit-sheet').hidden;
-    if (busy) {
+    // Never in the middle of a photo or a Can't Patrol video; a road track is no reason to wait (it
+    // carries on after the reload), so a guard who is always patrolling still gets the new version
+    if (updateMustWait()) {
       document.getElementById('update-banner').hidden = false;
     } else {
-      applyUpdate();
+      applyUpdate({ quiet: true });
     }
   } catch (err) {}
 }
+function updateMustWait() {
+  return !document.getElementById('submit-sheet').hidden || !document.getElementById('np-sheet').hidden;
+}
+// Called every 15 s: a version that had to wait goes in as soon as the photo is done
+function applyPendingUpdate() {
+  if (pendingUpdateVersion && !updateMustWait()) applyUpdate({ quiet: true });
+}
 
-function applyUpdate() {
+function applyUpdate({ quiet = false } = {}) {
   if (!pendingUpdateVersion) return;
-  if (activeRoute && !confirm(currentLang === 'BM'
+  if (!quiet && activeRoute && !confirm(currentLang === 'BM'
     ? 'Jejak laluan sedang direkod. Ia akan disambung semula selepas kemas kini. Teruskan?'
     : 'A road track is recording. It will resume after the update. Continue?')) return;
+  // The pinned task on screen opens again after the reload, so a guard on patrol hardly notices
+  try { if (openRound) sessionStorage.setItem('mata_malam_reopen_round', JSON.stringify(openRound)); } catch (err) {}
   // A new URL makes the browser fetch the latest page instead of its cached copy
   const url = new URL(location.href);
   url.searchParams.set('v', pendingUpdateVersion);
