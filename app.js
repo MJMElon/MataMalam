@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-01a';
+const APP_VERSION = '2026-12-01b';
 
 let activeStream = null;
 
@@ -1523,12 +1523,17 @@ function startTask(task) {
   }
 }
 
-// Photos come only from the live camera stream, so gallery images cannot be submitted
+// Photos come only from the live camera stream, so gallery images cannot be submitted.
+// The camera is asked for at 1280×720 (the photo is kept at 1280 px anyway): some phones hang on
+// a bigger ask. If it has not opened within 10 s, or it is refused, the box says why and a tap on it
+// tries again, so the guard is never left looking at a black box with Capture greyed out.
+const CAMERA_WAIT_MS = 10000;
 async function openTaskCamera() {
   const task = pendingTask;
   const video = document.getElementById('camera-video');
   const status = document.getElementById('camera-status');
   const captureBtn = document.getElementById('sheet-capture');
+  const bm = currentLang === 'BM';
 
   pendingPhoto = null;
   stopActiveCamera();
@@ -1537,32 +1542,61 @@ async function openTaskCamera() {
   setSheetMode('capture');
   captureBtn.disabled = true;
   status.hidden = false;
-  status.textContent = currentLang === 'BM' ? 'Membuka kamera...' : 'Opening camera...';
+  status.classList.remove('camera-status-retry');
+  status.onclick = null;
+  status.textContent = bm ? 'Membuka kamera...' : 'Opening camera...';
+  // The arrival bell is not needed while the camera opens; it wakes again on the next ding
+  try { if (alertAudio && alertAudio.state === 'running') alertAudio.suspend(); } catch (err) {}
+
+  const fail = text => {
+    if (pendingTask !== task) return;
+    status.hidden = false;
+    status.textContent = text;
+    status.classList.add('camera-status-retry');
+    status.onclick = () => openTaskCamera();
+  };
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    status.textContent = currentLang === 'BM' ? 'Kamera tidak disokong pada pelayar ini.' : 'Camera is not supported on this browser.';
+    status.textContent = bm ? 'Kamera tidak disokong pada pelayar ini.' : 'Camera is not supported on this browser.';
     return;
   }
 
+  const ask = constraints => navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+  let gaveUp = false;
+  const timeout = new Promise((resolve, reject) => setTimeout(() => { gaveUp = true; reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })); }, CAMERA_WAIT_MS));
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      audio: false
-    });
-    if (pendingTask !== task) {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    activeStream = stream;
-    video.srcObject = stream;
-    await video.play();
-    status.hidden = true;
-    captureBtn.disabled = false;
+    const asking = ask({ facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } })
+      // A phone that will not give that size: any back camera at all
+      .catch(err => (err && (err.name === 'OverconstrainedError' || err.name === 'NotReadableError' || err.name === 'AbortError'))
+        ? ask({ facingMode: 'environment' }) : Promise.reject(err));
+    // A camera that opens after we gave up is closed again at once
+    asking.then(s => { if (gaveUp) s.getTracks().forEach(t => t.stop()); }).catch(() => {});
+    stream = await Promise.race([asking, timeout]);
   } catch (err) {
-    status.textContent = currentLang === 'BM'
-      ? 'Kamera tidak dapat dibuka. Sila benarkan akses kamera dan cuba lagi.'
-      : 'Could not open the camera. Please allow camera access and try again.';
+    const name = err && err.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      fail(bm
+        ? 'Kamera disekat. Benarkan Kamera untuk laman ini (⋮ → Tetapan → Tetapan tapak → Kamera) dan dalam Tetapan telefon untuk Chrome, kemudian ketik di sini.'
+        : 'Camera is blocked. Allow Camera for this site (⋮ → Settings → Site settings → Camera) and for Chrome in the phone Settings, then tap here.');
+    } else if (name === 'NotReadableError' || name === 'AbortError') {
+      fail(bm ? 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi itu, kemudian ketik di sini.' : 'The camera is being used by another app. Close it, then tap here.');
+    } else if (name === 'TimeoutError') {
+      fail(bm ? 'Kamera tidak terbuka. Ketik di sini untuk cuba lagi.' : 'The camera did not open. Tap here to try again.');
+    } else {
+      fail(bm ? 'Kamera tidak dapat dibuka. Ketik di sini untuk cuba lagi.' : 'Could not open the camera. Tap here to try again.');
+    }
+    return;
   }
+  if (pendingTask !== task) {
+    stream.getTracks().forEach(track => track.stop());
+    return;
+  }
+  activeStream = stream;
+  video.srcObject = stream;
+  try { await video.play(); } catch (err) {}
+  status.hidden = true;
+  captureBtn.disabled = false;
 }
 
 function setSheetMode(mode) {
@@ -2716,8 +2750,8 @@ function roundProximityAlert(r, row, ready) {
   if (level === 1) buzz(200);
   else if (level === 2) buzz([200, 120, 200]);
   else {
-    // GPS hovering around 3 m: the arrival alert once, not again within 20 s
-    if (Date.now() - (roundAlert.readyAt || 0) < 20000) return;
+    // Once per pin: GPS hovering around 3 m (or a guard waiting there) must not ring again and again
+    if (roundAlert.readyAt) return;
     roundAlert.readyAt = Date.now();
     buzz([500, 150, 500, 150, 500]);
     chime();
