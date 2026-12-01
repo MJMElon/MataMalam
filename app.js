@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-11-30a';
+const APP_VERSION = '2026-12-01a';
 
 let activeStream = null;
 
@@ -1206,44 +1206,60 @@ function renderTodo(now = Date.now()) {
     const closesAt = all.length ? all[0].closesAt : now;
     const minutesLeft = Math.max(1, Math.ceil((closesAt - now) / 60000));
     const recording = roundRecording(round);
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = index === 0 ? 'task-item task-next task-round' : 'task-item task-round';
-    btn.dataset.round = roundKey(round);
-    btn.onclick = () => openRoundSheet(round);
-    // The same in both languages: a pin mark and the count, on one line, so the badge is one shape
-    const pinsLine = `📍 ${done}/${all.length}`;
-    // Few words: the whole card is the button, so it says only how long is left
     const deadline = now < closesAt
       ? (currentLang === 'BM' ? `${minutesLeft} min lagi` : `${minutesLeft} min left`)
       : (currentLang === 'BM' ? 'Jejak laluan masih merekod' : 'Road track still recording');
-    // The whole card is the button. One line: the place, its pins, and how long is left beside them
-    btn.innerHTML = `
-      <span class="task-time">${timeBadge(round.time)}</span>
-      <span class="task-location task-stack"><span class="task-line">${round.location} <span class="task-point">${pinsLine}</span></span><span class="task-left">${deadline}</span></span>
-      ${recording ? `<span class="task-action"><span class="route-recording">● ${currentLang === 'BM' ? 'Merekod' : 'Recording'}</span></span>` : ''}
-    `;
-    li.appendChild(btn);
-    todoList.appendChild(li);
+    // The two answers to a task: walk it, or say it could not be walked (flood, heavy rain).
+    // Can't Patrol is only offered while nothing of the task has been done yet.
+    const cant = done === 0 && !recording && now < closesAt;
+    todoList.appendChild(taskCard({
+      next: index === 0, round: roundKey(round), time: round.time, location: round.location,
+      pins: `📍 ${done}/${all.length}`, deadline, recording,
+      onStart: () => openRoundSheet(round),
+      onCant: cant ? () => openNoPatrol({ location: round.location, date: round.date, time: round.time, closesAt }) : null
+    }));
   });
 
   dueSingles.forEach((task, index) => {
     const minutesLeft = Math.max(1, Math.ceil((task.closesAt - now) / 60000));
-    const li = document.createElement('li');
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = index === 0 && !dueRounds.length ? 'task-item task-next' : 'task-item';
-    btn.onclick = () => startTask(task);
-    btn.innerHTML = `
-      <span class="task-time">${timeBadge(task.time)}</span>
-      <span class="task-location task-stack"><span class="task-line">${task.location}</span>
-        <span class="task-left">${currentLang === 'BM' ? `${minutesLeft} min lagi` : `${minutesLeft} min left`}</span>
-      </span>
-    `;
-    li.appendChild(btn);
-    todoList.appendChild(li);
+    todoList.appendChild(taskCard({
+      next: index === 0 && !dueRounds.length, time: task.time, location: task.location,
+      deadline: currentLang === 'BM' ? `${minutesLeft} min lagi` : `${minutesLeft} min left`,
+      onStart: () => startTask(task),
+      onCant: () => openNoPatrol({ location: task.location, date: task.date, time: task.time, closesAt: task.closesAt })
+    }));
   });
+}
+
+// ONE To-Do card: the time, the place and its pins, how long is left, then two buttons.
+// Start Patrol is the green one (the every-night answer); Can't Patrol is the smaller amber one.
+const WALK_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M6 12l3-3 4 1 3 3h3M9 9l-2 5"/></svg>';
+const RAIN_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 15.5A4.5 4.5 0 0 0 17.5 7a6 6 0 0 0-11.4 2A4 4 0 0 0 6.5 17H8"/><path d="m11 13-1 3m4-3-1 3m4-3-1 3m-5 2-1 3m4-3-1 3"/></svg>';
+function taskCard({ next, round, time, location, pins, deadline, recording, onStart, onCant }) {
+  const bm = currentLang === 'BM';
+  const li = document.createElement('li');
+  const card = document.createElement('div');
+  card.className = 'task-item task-card' + (next ? ' task-next' : '') + (round ? ' task-round' : '');
+  if (round) card.dataset.round = round;
+  card.innerHTML = `
+    <div class="task-card-top">
+      <span class="task-time">${timeBadge(time)}</span>
+      <span class="task-location task-stack"><span class="task-line"></span><span class="task-left"></span></span>
+      ${recording ? `<span class="task-action"><span class="route-recording">● ${bm ? 'Merekod' : 'Recording'}</span></span>` : ''}
+    </div>
+    <div class="task-buttons${onCant ? '' : ' task-buttons-one'}">
+      <button type="button" class="task-btn task-btn-go">${WALK_SVG}<span>${recording ? (bm ? 'Sambung' : 'Continue') : (bm ? 'Mula Ronda' : 'Start Patrol')}</span></button>
+      ${onCant ? `<button type="button" class="task-btn task-btn-cant">${RAIN_SVG}<span>${bm ? 'Tak Boleh' : "Can't Patrol"}</span></button>` : ''}
+    </div>
+  `;
+  const line = card.querySelector('.task-line');
+  line.textContent = location + ' ';
+  if (pins) line.insertAdjacentHTML('beforeend', `<span class="task-point">${pins}</span>`);
+  card.querySelector('.task-left').textContent = deadline;
+  card.querySelector('.task-btn-go').onclick = onStart;
+  if (onCant) card.querySelector('.task-btn-cant').onclick = onCant;
+  li.appendChild(card);
+  return li;
 }
 
 function renderHistory(now = Date.now()) {
@@ -1305,14 +1321,17 @@ function renderHistory(now = Date.now()) {
   groups.forEach(g => {
     g.logs.sort((x, y) => String(x.point || '').localeCompare(String(y.point || ''), undefined, { numeric: true }));
     g.done = g.logs.filter(l => l.status !== 'missed');
-    g.state = g.done.length === g.logs.length ? 'ok' : (g.done.length ? 'part' : 'no');
+    g.np = g.logs.find(l => l.status === 'no_patrol');
+    g.state = g.np ? 'np' : (g.done.length === g.logs.length ? 'ok' : (g.done.length ? 'part' : 'no'));
   });
 
   const okCount = groups.filter(g => g.state === 'ok').length;
-  const notCount = groups.length - okCount;
-  document.getElementById('done-meta').textContent = currentLang === 'BM'
+  const npCount = groups.filter(g => g.state === 'np').length;
+  const notCount = groups.length - okCount - npCount;
+  document.getElementById('done-meta').textContent = (currentLang === 'BM'
     ? `${okCount} selesai • ${notCount} tidak selesai`
-    : `${okCount} completed • ${notCount} not completed`;
+    : `${okCount} completed • ${notCount} not completed`)
+    + (npCount ? (currentLang === 'BM' ? ` • ${npCount} tidak boleh ronda` : ` • ${npCount} could not patrol`) : '');
 
   const doneList = document.getElementById('done-list');
   doneList.innerHTML = '';
@@ -1366,7 +1385,9 @@ function renderHistory(now = Date.now()) {
     const last = g.done.map(l => l.submittedAt).filter(Boolean).sort().pop();
     const li = document.createElement('li');
     li.className = `task-item task-done hcard hcard-${g.state}`;
-    const status = g.state === 'ok'
+    const status = g.state === 'np'
+      ? `🌧 ${escapeText(g.np.reason || '')}`
+      : g.state === 'ok'
       ? `✓ ${last ? formatClock(last) : ''}`
       : g.state === 'part'
         ? `${g.done.length}/${g.logs.length}`
@@ -1384,7 +1405,11 @@ function renderHistory(now = Date.now()) {
     const who = [...new Set(g.done.map(l => l.workerName).filter(Boolean))];
 
     const pins = li.querySelector('.hcard-pins');
-    g.logs.forEach((log, index) => {
+    if (g.np) {
+      // Can't Patrol: no pins to show, the reason and its video instead
+      pins.innerHTML = `<button type="button" class="np-video-btn">▶ ${bm ? 'Video' : 'Video'} · ${bm ? 'Tidak ronda' : 'No patrol'}</button>`;
+      pins.querySelector('.np-video-btn').onclick = () => openVideoViewer(g.np);
+    } else g.logs.forEach((log, index) => {
       const missed = log.status === 'missed';
       const cell = document.createElement('div');
       cell.className = 'hpin' + (missed ? ' missed' : '');
@@ -1418,6 +1443,12 @@ function refreshTaskSchedule() {
   const now = Date.now();
   if (pendingTask && now >= pendingTask.closesAt) {
     closeSubmitSheet();
+    alert(currentLang === 'BM'
+      ? 'Masa telah tamat. Tugasan ini tidak boleh dihantar lagi.'
+      : 'Time is up. This task can no longer be submitted.');
+  }
+  if (npTask && now >= npTask.closesAt) {
+    closeNoPatrol();
     alert(currentLang === 'BM'
       ? 'Masa telah tamat. Tugasan ini tidak boleh dihantar lagi.'
       : 'Time is up. This task can no longer be submitted.');
@@ -2057,6 +2088,283 @@ function pinInRange(location, point) {
   // A position more than two minutes old says nothing about where the guard is now
   if (!roundHere || Date.now() - roundHereAt > 2 * 60 * 1000) return false;
   return Math.round(distanceMeters(roundHere, [pin.lat, pin.lng])) <= getPinRangeMeters();
+}
+
+// ===== Can't Patrol (flood, heavy rain) =====
+// Set by the office on System Setting > Mata Malam (settings.noPatrol): the video length, which is
+// exact (the recording stops by itself, it cannot be stopped early or run on), and the reasons,
+// shown exactly as the office typed them. Not set: 10 seconds, Banjir and Hujan lebat.
+const NO_PATROL_DEFAULT = { seconds: 10, reasons: ['Banjir', 'Hujan lebat'] };
+function getNoPatrol() {
+  try {
+    const s = JSON.parse(localStorage.getItem('mata_malam_no_patrol'));
+    if (s && Number.isInteger(s.seconds) && s.seconds >= 5 && s.seconds <= 60 && Array.isArray(s.reasons) && s.reasons.length) return s;
+  } catch (err) {}
+  return { ...NO_PATROL_DEFAULT, reasons: NO_PATROL_DEFAULT.reasons.slice() };
+}
+
+let npTask = null;      // { location, date, time, closesAt, logId }
+let npReason = '';
+let npBlob = null;      // the finished video
+let npType = '';
+let npCoord = null;     // '4.318000, 103.421000' once the GPS answers
+let npStream = null;
+let npRecorder = null;
+let npTick = null;
+let npUrl = null;
+let npRecording = false;
+
+function npMime() {
+  if (typeof MediaRecorder === 'undefined') return '';
+  const all = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp8', 'video/webm'];
+  return all.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+}
+
+function openNoPatrol(task) {
+  if (!can('home')) return;
+  if (Date.now() >= task.closesAt) { refreshTaskSchedule(); return; }
+  npTask = { ...task, logId: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}` };
+  npReason = '';
+  npBlob = null;
+  npType = '';
+  npCoord = null;
+  document.getElementById('np-sheet').hidden = false;
+  renderNoPatrol();
+  npLocate();
+  npOpenCamera();
+}
+
+function npLocate() {
+  const current = npTask;
+  npCoord = null;
+  renderNoPatrol();
+  fetchCoordinates().then(coord => {
+    if (npTask !== current) return;
+    npCoord = coord;
+    renderNoPatrol();
+  });
+}
+
+async function npOpenCamera() {
+  const video = document.getElementById('np-video');
+  const status = document.getElementById('np-cam-status');
+  const bm = currentLang === 'BM';
+  npStopStream();
+  if (npUrl) { URL.revokeObjectURL(npUrl); npUrl = null; }
+  video.removeAttribute('src');
+  video.controls = false;
+  video.muted = true;
+  status.textContent = bm ? 'Membuka kamera...' : 'Opening camera...';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !npMime()) {
+    status.textContent = bm ? 'Telefon ini tidak boleh merakam video.' : 'This phone cannot record video.';
+    return;
+  }
+  const current = npTask;
+  const video720 = { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } };
+  let stream = null;
+  try {
+    // With sound when allowed (the rain is part of the proof), without when the microphone is refused
+    stream = await navigator.mediaDevices.getUserMedia({ video: video720, audio: true })
+      .catch(() => navigator.mediaDevices.getUserMedia({ video: video720, audio: false }));
+  } catch (err) {
+    status.textContent = bm ? 'Kamera tidak dapat dibuka. Sila benarkan akses kamera dan cuba lagi.' : 'Could not open the camera. Please allow camera access and try again.';
+    return;
+  }
+  if (npTask !== current) { stream.getTracks().forEach(t => t.stop()); return; }
+  npStream = stream;
+  video.srcObject = stream;
+  video.play().catch(() => {});
+  status.textContent = '';
+  renderNoPatrol();
+}
+
+function npStopStream() {
+  if (npStream) { npStream.getTracks().forEach(t => t.stop()); npStream = null; }
+}
+
+// One press, a fixed length: it stops by itself at the office's number of seconds
+function recordNoPatrol() {
+  if (!npTask || npRecording) return;
+  if (npBlob) { npBlob = null; npOpenCamera().then(() => { if (npStream) recordNoPatrol(); }); renderNoPatrol(); return; }
+  if (!npStream) { npOpenCamera(); return; }
+  const seconds = getNoPatrol().seconds;
+  const type = npMime();
+  let recorder;
+  try {
+    recorder = new MediaRecorder(npStream, { mimeType: type, videoBitsPerSecond: 1000000 });
+  } catch (err) {
+    try { recorder = new MediaRecorder(npStream); } catch (e) { return; }
+  }
+  const chunks = [];
+  const current = npTask;
+  recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    clearInterval(npTick);
+    npRecording = false;
+    if (npTask !== current) return;
+    npType = (recorder.mimeType || type || 'video/webm').split(';')[0];
+    npBlob = new Blob(chunks, { type: npType });
+    npStopStream();
+    const video = document.getElementById('np-video');
+    video.srcObject = null;
+    npUrl = URL.createObjectURL(npBlob);
+    video.src = npUrl;
+    video.muted = false;
+    video.controls = true;
+    renderNoPatrol();
+  };
+  npRecorder = recorder;
+  npRecording = true;
+  const started = Date.now();
+  recorder.start(1000);
+  const tick = () => {
+    const gone = Math.min(seconds, (Date.now() - started) / 1000);
+    const left = Math.max(0, Math.ceil(seconds - gone));
+    document.getElementById('np-rec-time').textContent = `00:${String(Math.floor(gone)).padStart(2, '0')}`;
+    document.getElementById('np-bar-fill').style.width = `${Math.round(gone / seconds * 100)}%`;
+    document.getElementById('np-record').textContent = currentLang === 'BM'
+      ? `Merakam… berhenti sendiri dalam ${left} saat`
+      : `Recording… stops by itself in ${left} s`;
+    if (gone >= seconds && recorder.state === 'recording') recorder.stop();
+  };
+  npTick = setInterval(tick, 200);
+  renderNoPatrol();
+  tick();
+}
+
+function renderNoPatrol() {
+  if (!npTask) return;
+  const bm = currentLang === 'BM';
+  const set = getNoPatrol();
+  document.getElementById('np-title').textContent = bm ? 'Tidak Boleh Ronda' : "Can't Patrol";
+  document.getElementById('np-task').textContent = `${formatSlotTime(npTask.time)} · ${npTask.location}`;
+  document.getElementById('np-sub').textContent = bm
+    ? `Pilih sebab, rakam video ${set.seconds} saat.`
+    : `Pick a reason, record a ${set.seconds}-second video.`;
+  const box = document.getElementById('np-reasons');
+  box.innerHTML = '';
+  set.reasons.forEach(reason => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'np-reason';
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-checked', String(reason === npReason));
+    b.textContent = reason;
+    b.onclick = () => { npReason = reason; renderNoPatrol(); };
+    box.appendChild(b);
+  });
+  document.getElementById('np-rec').hidden = !npRecording;
+  document.getElementById('np-bar').hidden = !npRecording;
+  const rec = document.getElementById('np-record');
+  rec.disabled = npRecording;
+  if (!npRecording) {
+    rec.textContent = npBlob
+      ? (bm ? '↻ Rakam semula' : '↻ Record again')
+      : (bm ? `● Rakam video ${set.seconds} saat` : `● Record ${set.seconds}-second video`);
+  }
+  const gps = document.getElementById('np-gps');
+  const here = npCoord && parseCoordinates(npCoord);
+  if (!npCoord) gps.innerHTML = `📍 ${bm ? 'Mengesan lokasi...' : 'Detecting location...'}`;
+  else if (here) gps.innerHTML = `📍 <b>${bm ? 'Dikesan' : 'Detected'}</b> · ${escapeText(npCoord)}`;
+  else {
+    gps.innerHTML = `📍 <span class="np-gps-bad">${bm ? 'Lokasi tidak dapat dikesan.' : 'Location could not be found.'}</span> <button type="button" class="btn btn-secondary" id="np-gps-retry">${bm ? 'Cuba lagi' : 'Try again'}</button>`;
+    gps.querySelector('#np-gps-retry').onclick = npLocate;
+  }
+  const ready = !!npReason && !!npBlob && !!here && !npRecording;
+  const submit = document.getElementById('np-submit');
+  submit.disabled = !ready;
+  submit.textContent = bm ? 'Hantar' : 'Submit';
+  document.getElementById('np-note').textContent = ready
+    ? (bm ? `Tugasan ini akan direkod sebagai “Tidak ronda — ${npReason}”.` : `This task will be recorded as “No patrol — ${npReason}”.`)
+    : '';
+}
+
+function closeNoPatrol() {
+  if (npRecorder && npRecorder.state === 'recording') { npTask = null; npRecorder.stop(); }
+  clearInterval(npTick);
+  npRecording = false;
+  npStopStream();
+  const video = document.getElementById('np-video');
+  video.pause();
+  video.srcObject = null;
+  video.removeAttribute('src');
+  if (npUrl) { URL.revokeObjectURL(npUrl); npUrl = null; }
+  document.getElementById('np-sheet').hidden = true;
+  npTask = null;
+  npBlob = null;
+}
+
+async function submitNoPatrol() {
+  if (!npTask || !npReason || !npBlob || !parseCoordinates(npCoord || '')) return;
+  if (Date.now() >= npTask.closesAt) {
+    closeNoPatrol();
+    refreshTaskSchedule();
+    alert(currentLang === 'BM' ? 'Masa telah tamat. Tugasan ini tidak boleh dihantar lagi.' : 'Time is up. This task can no longer be submitted.');
+    return;
+  }
+  const btn = document.getElementById('np-submit');
+  btn.disabled = true;
+  btn.textContent = currentLang === 'BM' ? 'Menghantar...' : 'Submitting...';
+  const id = npTask.logId;
+  try {
+    await savePhoto(id, npBlob);
+  } catch (err) {
+    alert(currentLang === 'BM' ? 'Video tidak dapat disimpan pada peranti ini.' : 'The video could not be saved on this device.');
+    renderNoPatrol();
+    return;
+  }
+  const logs = getLogs();
+  // No point: ONE record for the whole task, so it answers every pin of it
+  logs.push({
+    id,
+    location: npTask.location,
+    date: npTask.date,
+    time: npTask.time,
+    coordinates: npCoord,
+    status: 'no_patrol',
+    reason: npReason,
+    videoType: npType,
+    submittedAt: new Date().toISOString(),
+    rev: 1,
+    patrolOpen: false,
+    ...(getSession() ? { workerId: getSession().worker.id, workerName: getSession().worker.name } : {})
+  });
+  localStorage.setItem('mata_malam_logs', JSON.stringify(logs));
+  closeNoPatrol();
+  renderTasks();
+  syncSoon();
+}
+
+// History: the video of a Can't Patrol, full screen
+function openVideoViewer(log) {
+  let box = document.getElementById('video-viewer');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'video-viewer';
+    box.className = 'photo-viewer';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.innerHTML = '<button type="button" class="photo-viewer-close" aria-label="Close">✕</button><video controls playsinline></video>';
+    box.querySelector('.photo-viewer-close').onclick = closeVideoViewer;
+    box.onclick = e => { if (e.target === box) closeVideoViewer(); };
+    document.body.appendChild(box);
+  }
+  const video = box.querySelector('video');
+  box.hidden = false;
+  loadPhoto(log.id).then(blob => {
+    if (blob) { video.src = URL.createObjectURL(blob); }
+    else if (log.videoUrl) video.src = log.videoUrl;
+    video.play().catch(() => {});
+  }).catch(() => { if (log.videoUrl) { video.src = log.videoUrl; video.play().catch(() => {}); } });
+}
+function closeVideoViewer() {
+  const box = document.getElementById('video-viewer');
+  if (!box) return;
+  const video = box.querySelector('video');
+  video.pause();
+  if (video.src && video.src.startsWith('blob:')) URL.revokeObjectURL(video.src);
+  video.removeAttribute('src');
+  box.hidden = true;
 }
 
 function roundKey(r) { return `round:${r.location}|${r.date}|${r.time}`; }
@@ -2947,6 +3255,7 @@ function setIconLabel(id, label) {
 let currentLang = 'EN';
 function toggleLanguage() {
   currentLang = currentLang === 'EN' ? 'BM' : 'EN';
+  document.documentElement.lang = currentLang === 'BM' ? 'ms' : 'en';
   // The pill names the language a tap switches TO, like the FC Portal
   const langBtn = document.getElementById('nav-lang');
   document.getElementById('nav-lang-code').textContent = currentLang === 'EN' ? 'BM' : 'EN';
@@ -3035,6 +3344,7 @@ function toggleLanguage() {
 
   }
   renderTasks();
+  renderNoPatrol();
   updateSettingsPreview();
   renderLocationSettings();
   applySettingsAccess();
@@ -3293,6 +3603,13 @@ function applyRemoteSettings(settings, stamp) {
       ...(Number.isInteger(days) && days >= 1 ? { historyDays: Math.min(days, HISTORY_MAX_DAYS) } : {})
     }));
   }
+  // Can't Patrol: the video length and the reasons. Not set: the defaults (10 s, Banjir, Hujan lebat)
+  const np = settings.noPatrol;
+  if (np && Number.isInteger(np.seconds) && np.seconds >= 5 && np.seconds <= 60 && Array.isArray(np.reasons)
+      && np.reasons.some(r => String(r || '').trim())) {
+    localStorage.setItem('mata_malam_no_patrol', JSON.stringify({
+      seconds: np.seconds, reasons: np.reasons.map(r => String(r || '').trim()).filter(Boolean).slice(0, 20) }));
+  } else localStorage.removeItem('mata_malam_no_patrol');
   // Where each location's pins are, set on the office map: a list, any number per location.
   // The one-pin-per-location shape it had for a day ({ BNN: [lat, lng] }) is still read.
   if (settings.pins && typeof settings.pins === 'object') {
@@ -3320,7 +3637,7 @@ function applyRemoteSettings(settings, stamp) {
 function pendingLogs() {
   const session = getSession();
   return getLogs().filter(log =>
-    log.status === 'completed' && log.id && !log.remote &&
+    (log.status === 'completed' || log.status === 'no_patrol') && log.id && !log.remote &&
     (log.rev || 0) !== log.syncedRev &&
     (!log.workerId || (session && log.workerId === session.worker.id)));
 }
@@ -3343,8 +3660,41 @@ async function uploadLogPhoto(session, log) {
   return url;
 }
 
+// The Can't Patrol video goes beside the photos, under the same upload ticket
+async function uploadLogVideo(session, log) {
+  const blob = await loadPhoto(log.id).catch(() => null);
+  if (!blob) return null;
+  const type = (log.videoType || blob.type || 'video/webm').split(';')[0];
+  const ext = type.includes('mp4') ? 'mp4' : 'webm';
+  const ticket = await rpc('mata_malam_photo_ticket', { p_token: session.token });
+  const path = `mata_malam_photos/${ticket}/${log.id}.${ext}`;
+  const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/storage/v1/object/documents/${path}`, {
+    method: 'POST',
+    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': type },
+    body: blob
+  }, 90000);
+  rpc('worker_photo_done', { p_token: session.token, p_ticket: ticket }, 8000).catch(() => {});
+  if (!response.ok) throw new Error(`video upload HTTP ${response.status}`);
+  const url = `${AI_SYSTEM_URL}/storage/v1/object/public/documents/${path}`;
+  markLog(log.id, { videoUrl: url });
+  return url;
+}
+
 async function pushLog(session, log) {
   const rev = log.rev || 0;
+  if (log.status === 'no_patrol') {
+    const videoUrl = log.videoUrl || await uploadLogVideo(session, log);
+    await rpc('mata_malam_submit', {
+      p_token: session.token,
+      p_log: {
+        id: log.id, location: log.location, point: '', date: log.date, time: log.time,
+        coordinates: log.coordinates, submittedAt: log.submittedAt,
+        status: 'no_patrol', reason: log.reason || '', videoUrl, patrolOpen: false
+      }
+    }, 30000);
+    markLog(log.id, { syncedRev: rev, syncError: '' });
+    return;
+  }
   const photoUrl = log.photoUrl || await uploadLogPhoto(session, log);
   let route = null;
   if (log.routeId) {

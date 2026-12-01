@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=2026-11-30a">
+  <link rel="stylesheet" href="styles.css?v=2026-12-01a">
 </head>
 <body>
   <!-- Entry splash: shown for about one second when Mata Malam is opened (once per tab), tap to skip.
@@ -182,6 +182,30 @@
       </div>
     </div>
 
+    <!-- Can't Patrol (flood, heavy rain): a reason, a video of a fixed length that stops by itself,
+         and where the guard is. ONE record for the whole task. Texts are set by renderNoPatrol(). -->
+    <div id="np-sheet" class="sheet-backdrop" hidden>
+      <div class="sheet np-sheet" role="dialog" aria-modal="true" aria-labelledby="np-title">
+        <div class="round-top">
+          <button type="button" class="icon-btn" onclick="closeNoPatrol()" id="np-back" aria-label="Back" title="Back"><svg class="icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg></button>
+          <h3 id="np-title" class="round-title"></h3>
+        </div>
+        <div class="np-task" id="np-task"></div>
+        <p class="np-sub" id="np-sub"></p>
+        <div class="np-reasons" id="np-reasons" role="radiogroup"></div>
+        <div class="np-cam">
+          <video id="np-video" autoplay playsinline muted></video>
+          <span class="np-rec" id="np-rec" hidden><i></i><span id="np-rec-time"></span></span>
+          <span class="np-cam-status" id="np-cam-status"></span>
+          <span class="np-bar" id="np-bar" hidden><span id="np-bar-fill"></span></span>
+        </div>
+        <button type="button" class="btn np-record" id="np-record" onclick="recordNoPatrol()"></button>
+        <div class="np-gps" id="np-gps" aria-live="polite"></div>
+        <button type="button" class="btn np-submit" id="np-submit" onclick="submitNoPatrol()" disabled></button>
+        <p class="np-note" id="np-note"></p>
+      </div>
+    </div>
+
     <!-- Page View 4: Standalone Settings Page -->
     <div id="settings-module-page" class="page-view module-page">
 
@@ -292,6 +316,6 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=2026-11-30a"></script>
+  <script src="app.js?v=2026-12-01a"></script>
 </body>
 </html>
