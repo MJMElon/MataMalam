@@ -88,7 +88,7 @@ const DEFAULT_LOCATIONS = [
   { code: 'UNN2', name: 'UNN 2' }
 ];
 const AI_SYSTEM_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
-const AI_SYSTEM_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpYnFqenRvem9rb2hxbWhxcXFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyMzQzNjIsImV4cCI6MjA4OTgxMDM2Mn0.J7qJUZhWXYf5b9oey4wXJkjdi66jomEMw_NeV9NWF7M';
+const AI_SYSTEM_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
 
 // Checkpoint pins: where each location is on the map, set by the admin in Settings > Locations.
 // Saved as { BNN: [lat, lng], UNN1: [lat, lng], ... }; a location without a pin is simply left out.
@@ -3419,7 +3419,7 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 async function rpc(name, body, timeoutMs = 20000) {
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': 'application/json' },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(body || {})
   }, timeoutMs);
   if (!response.ok) {
@@ -3649,7 +3649,7 @@ async function uploadLogPhoto(session, log) {
   const path = `mata_malam_photos/${ticket}/${log.id}.jpg`;
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/storage/v1/object/documents/${path}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': 'image/jpeg' },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': 'image/jpeg' },
     body: blob
   }, 45000);
   rpc('worker_photo_done', { p_token: session.token, p_ticket: ticket }, 8000).catch(() => {});
@@ -3670,7 +3670,7 @@ async function uploadLogVideo(session, log) {
   const path = `mata_malam_photos/${ticket}/${log.id}.${ext}`;
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/storage/v1/object/documents/${path}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': type },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': type },
     body: blob
   }, 90000);
   rpc('worker_photo_done', { p_token: session.token, p_ticket: ticket }, 8000).catch(() => {});
