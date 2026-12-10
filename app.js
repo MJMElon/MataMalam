@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-01a';
+const APP_VERSION = '2026-12-10a';
 
 let activeStream = null;
 
@@ -1319,6 +1319,17 @@ function renderHistory(now = Date.now()) {
     g.logs.push(log);
   });
   groups.forEach(g => {
+    // A pin with NO check-in at all has no log, so counting only the logs read a time with
+    // 5 of 6 pins done as complete (UNN1, 9 Dec, 6am: Pin 6 never checked in). Every pin the
+    // office placed for the location is asked, the way the office report asks it.
+    if (!g.logs.some(l => l.status === 'no_patrol')) {
+      [...new Set(getLocationPins(g.location).map(p => String(p.name || '').trim()).filter(Boolean))].forEach(name => {
+        if (!g.logs.some(l => l.status !== 'missed' && logCoversPoint(l, name))
+          && !g.logs.some(l => l.point === name)) {
+          g.logs.push({ status: 'missed', point: name, location: g.location, date: g.date, time: g.time, placeholder: true });
+        }
+      });
+    }
     g.logs.sort((x, y) => String(x.point || '').localeCompare(String(y.point || ''), undefined, { numeric: true }));
     g.done = g.logs.filter(l => l.status !== 'missed');
     g.np = g.logs.find(l => l.status === 'no_patrol');
