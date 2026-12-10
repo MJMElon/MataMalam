@@ -88,7 +88,7 @@ const DEFAULT_LOCATIONS = [
   { code: 'UNN2', name: 'UNN 2' }
 ];
 const AI_SYSTEM_URL = 'https://kibqjztozokohqmhqqqf.supabase.co';
-const AI_SYSTEM_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtpYnFqenRvem9rb2hxbWhxcXFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQyMzQzNjIsImV4cCI6MjA4OTgxMDM2Mn0.J7qJUZhWXYf5b9oey4wXJkjdi66jomEMw_NeV9NWF7M';
+const AI_SYSTEM_KEY = 'sb_publishable_Eqa20kX-1ZsH4BC9xRmSbg_7iFcjPWo';
 
 // Checkpoint pins: where each location is on the map, set by the admin in Settings > Locations.
 // Saved as { BNN: [lat, lng], UNN1: [lat, lng], ... }; a location without a pin is simply left out.
@@ -1450,8 +1450,21 @@ function renderHistory(now = Date.now()) {
 }
 
 // Keeps the To-Do List in step with the clock: shows tasks as they open and expires them at the deadline
+// A pinned task's road track ends with its time: when the window closes the track stops and is saved
+// by itself (the pins not captured stay Not done), so a forgotten track never runs on into the night.
+function roundWindowClosed(round, now = Date.now()) {
+  return !!round && now >= getTaskWindow(round.date, round.time).closesAt;
+}
+function endExpiredRoundTrack(now = Date.now()) {
+  if (!activeRoute || !activeRoute.round || !roundWindowClosed(activeRoute.round, now)) return false;
+  stopRouteTracking();
+  return true;
+}
+
 function refreshTaskSchedule() {
   const now = Date.now();
+  endExpiredRoundTrack(now);
+  applyPendingUpdate();
   if (pendingTask && now >= pendingTask.closesAt) {
     closeSubmitSheet();
     alert(currentLang === 'BM'
@@ -1534,12 +1547,17 @@ function startTask(task) {
   }
 }
 
-// Photos come only from the live camera stream, so gallery images cannot be submitted
+// Photos come only from the live camera stream, so gallery images cannot be submitted.
+// The camera is asked for at 1280×720 (the photo is kept at 1280 px anyway): some phones hang on
+// a bigger ask. If it has not opened within 10 s, or it is refused, the box says why and a tap on it
+// tries again, so the guard is never left looking at a black box with Capture greyed out.
+const CAMERA_WAIT_MS = 10000;
 async function openTaskCamera() {
   const task = pendingTask;
   const video = document.getElementById('camera-video');
   const status = document.getElementById('camera-status');
   const captureBtn = document.getElementById('sheet-capture');
+  const bm = currentLang === 'BM';
 
   pendingPhoto = null;
   stopActiveCamera();
@@ -1548,32 +1566,61 @@ async function openTaskCamera() {
   setSheetMode('capture');
   captureBtn.disabled = true;
   status.hidden = false;
-  status.textContent = currentLang === 'BM' ? 'Membuka kamera...' : 'Opening camera...';
+  status.classList.remove('camera-status-retry');
+  status.onclick = null;
+  status.textContent = bm ? 'Membuka kamera...' : 'Opening camera...';
+  // The arrival bell is not needed while the camera opens; it wakes again on the next ding
+  try { if (alertAudio && alertAudio.state === 'running') alertAudio.suspend(); } catch (err) {}
+
+  const fail = text => {
+    if (pendingTask !== task) return;
+    status.hidden = false;
+    status.textContent = text;
+    status.classList.add('camera-status-retry');
+    status.onclick = () => openTaskCamera();
+  };
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    status.textContent = currentLang === 'BM' ? 'Kamera tidak disokong pada pelayar ini.' : 'Camera is not supported on this browser.';
+    status.textContent = bm ? 'Kamera tidak disokong pada pelayar ini.' : 'Camera is not supported on this browser.';
     return;
   }
 
+  const ask = constraints => navigator.mediaDevices.getUserMedia({ video: constraints, audio: false });
+  let gaveUp = false;
+  const timeout = new Promise((resolve, reject) => setTimeout(() => { gaveUp = true; reject(Object.assign(new Error('timeout'), { name: 'TimeoutError' })); }, CAMERA_WAIT_MS));
+  let stream;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-      audio: false
-    });
-    if (pendingTask !== task) {
-      stream.getTracks().forEach(track => track.stop());
-      return;
-    }
-    activeStream = stream;
-    video.srcObject = stream;
-    await video.play();
-    status.hidden = true;
-    captureBtn.disabled = false;
+    const asking = ask({ facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } })
+      // A phone that will not give that size: any back camera at all
+      .catch(err => (err && (err.name === 'OverconstrainedError' || err.name === 'NotReadableError' || err.name === 'AbortError'))
+        ? ask({ facingMode: 'environment' }) : Promise.reject(err));
+    // A camera that opens after we gave up is closed again at once
+    asking.then(s => { if (gaveUp) s.getTracks().forEach(t => t.stop()); }).catch(() => {});
+    stream = await Promise.race([asking, timeout]);
   } catch (err) {
-    status.textContent = currentLang === 'BM'
-      ? 'Kamera tidak dapat dibuka. Sila benarkan akses kamera dan cuba lagi.'
-      : 'Could not open the camera. Please allow camera access and try again.';
+    const name = err && err.name;
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      fail(bm
+        ? 'Kamera disekat. Benarkan Kamera untuk laman ini (⋮ → Tetapan → Tetapan tapak → Kamera) dan dalam Tetapan telefon untuk Chrome, kemudian ketik di sini.'
+        : 'Camera is blocked. Allow Camera for this site (⋮ → Settings → Site settings → Camera) and for Chrome in the phone Settings, then tap here.');
+    } else if (name === 'NotReadableError' || name === 'AbortError') {
+      fail(bm ? 'Kamera sedang digunakan oleh aplikasi lain. Tutup aplikasi itu, kemudian ketik di sini.' : 'The camera is being used by another app. Close it, then tap here.');
+    } else if (name === 'TimeoutError') {
+      fail(bm ? 'Kamera tidak terbuka. Ketik di sini untuk cuba lagi.' : 'The camera did not open. Tap here to try again.');
+    } else {
+      fail(bm ? 'Kamera tidak dapat dibuka. Ketik di sini untuk cuba lagi.' : 'Could not open the camera. Tap here to try again.');
+    }
+    return;
   }
+  if (pendingTask !== task) {
+    stream.getTracks().forEach(track => track.stop());
+    return;
+  }
+  activeStream = stream;
+  video.srcObject = stream;
+  try { await video.play(); } catch (err) {}
+  status.hidden = true;
+  captureBtn.disabled = false;
 }
 
 function setSheetMode(mode) {
@@ -2727,8 +2774,8 @@ function roundProximityAlert(r, row, ready) {
   if (level === 1) buzz(200);
   else if (level === 2) buzz([200, 120, 200]);
   else {
-    // GPS hovering around 3 m: the arrival alert once, not again within 20 s
-    if (Date.now() - (roundAlert.readyAt || 0) < 20000) return;
+    // Once per pin: GPS hovering around 3 m (or a guard waiting there) must not ring again and again
+    if (roundAlert.readyAt) return;
     roundAlert.readyAt = Date.now();
     buzz([500, 150, 500, 150, 500]);
     chime();
@@ -3198,8 +3245,9 @@ async function resumeActiveRoute() {
       localStorage.removeItem('mata_malam_active_route');
       return;
     }
-    // A recording left running for more than 12 hours is ended at its last GPS point
-    if (Date.now() - route.startedAt > 12 * 60 * 60 * 1000) {
+    // A recording left running for more than 12 hours, or a pinned task's whose time is up while the
+    // app was closed, is ended at its last GPS point
+    if (Date.now() - route.startedAt > 12 * 60 * 60 * 1000 || (route.round && roundWindowClosed(route.round))) {
       const last = route.points[route.points.length - 1];
       route.endedAt = last ? last[2] : route.startedAt;
       await saveRoute(route);
@@ -3430,7 +3478,7 @@ async function fetchWithTimeout(url, options, timeoutMs) {
 async function rpc(name, body, timeoutMs = 20000) {
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/rest/v1/rpc/${name}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': 'application/json' },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(body || {})
   }, timeoutMs);
   if (!response.ok) {
@@ -3541,8 +3589,15 @@ function enterApp() {
   renderUser();
   renderTasks();
   renderSyncStatus();
-  resumeActiveRoute();
+  Promise.resolve(resumeActiveRoute()).then(reopenRoundAfterUpdate);
   syncNow();
+}
+
+function reopenRoundAfterUpdate() {
+  let round = null;
+  try { round = JSON.parse(sessionStorage.getItem('mata_malam_reopen_round')); sessionStorage.removeItem('mata_malam_reopen_round'); } catch (err) {}
+  if (!round || !round.location || roundWindowClosed(round)) return;
+  openRoundSheet(round);
 }
 
 // Only people the office allows may change the locations and times; everybody else reads them
@@ -3660,7 +3715,7 @@ async function uploadLogPhoto(session, log) {
   const path = `mata_malam_photos/${ticket}/${log.id}.jpg`;
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/storage/v1/object/documents/${path}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': 'image/jpeg' },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': 'image/jpeg' },
     body: blob
   }, 45000);
   rpc('worker_photo_done', { p_token: session.token, p_ticket: ticket }, 8000).catch(() => {});
@@ -3681,7 +3736,7 @@ async function uploadLogVideo(session, log) {
   const path = `mata_malam_photos/${ticket}/${log.id}.${ext}`;
   const response = await fetchWithTimeout(`${AI_SYSTEM_URL}/storage/v1/object/documents/${path}`, {
     method: 'POST',
-    headers: { apikey: AI_SYSTEM_KEY, Authorization: `Bearer ${AI_SYSTEM_KEY}`, 'Content-Type': type },
+    headers: { apikey: AI_SYSTEM_KEY, 'Content-Type': type },
     body: blob
   }, 90000);
   rpc('worker_photo_done', { p_token: session.token, p_ticket: ticket }, 8000).catch(() => {});
@@ -3909,21 +3964,30 @@ async function checkForUpdate() {
     // Already reloaded for this version once: don't loop if the files are out of step
     if (new URL(location.href).searchParams.get('v') === version) return;
     pendingUpdateVersion = version;
-    // Don't interrupt a task in progress or a road track being recorded
-    const busy = activeRoute || !document.getElementById('submit-sheet').hidden;
-    if (busy) {
+    // Never in the middle of a photo or a Can't Patrol video; a road track is no reason to wait (it
+    // carries on after the reload), so a guard who is always patrolling still gets the new version
+    if (updateMustWait()) {
       document.getElementById('update-banner').hidden = false;
     } else {
-      applyUpdate();
+      applyUpdate({ quiet: true });
     }
   } catch (err) {}
 }
+function updateMustWait() {
+  return !document.getElementById('submit-sheet').hidden || !document.getElementById('np-sheet').hidden;
+}
+// Called every 15 s: a version that had to wait goes in as soon as the photo is done
+function applyPendingUpdate() {
+  if (pendingUpdateVersion && !updateMustWait()) applyUpdate({ quiet: true });
+}
 
-function applyUpdate() {
+function applyUpdate({ quiet = false } = {}) {
   if (!pendingUpdateVersion) return;
-  if (activeRoute && !confirm(currentLang === 'BM'
+  if (!quiet && activeRoute && !confirm(currentLang === 'BM'
     ? 'Jejak laluan sedang direkod. Ia akan disambung semula selepas kemas kini. Teruskan?'
     : 'A road track is recording. It will resume after the update. Continue?')) return;
+  // The pinned task on screen opens again after the reload, so a guard on patrol hardly notices
+  try { if (openRound) sessionStorage.setItem('mata_malam_reopen_round', JSON.stringify(openRound)); } catch (err) {}
   // A new URL makes the browser fetch the latest page instead of its cached copy
   const url = new URL(location.href);
   url.searchParams.set('v', pendingUpdateVersion);

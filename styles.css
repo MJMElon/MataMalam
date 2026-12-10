@@ -2769,3 +2769,11 @@ html[lang="en"] .task-buttons:not(.task-buttons-one) { grid-template-columns: 1f
 #np-sheet .np-record { background: #21262d; color: var(--text-main); border: 1px solid var(--border-color); }
 #np-sheet .np-submit { background: #f2b84b; color: #1a1206; border: 0; }
 #np-sheet .np-submit:disabled { background: #21262d; color: #6e7681; border: 1px dashed var(--border-color); }
+
+/* The camera box when the camera did not open: the message is the button to try again */
+.camera-status.camera-status-retry {
+  cursor: pointer;
+  color: #ffd866;
+  font-weight: 600;
+  background-color: rgba(13, 17, 23, 0.85);
+}
