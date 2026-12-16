@@ -2777,3 +2777,29 @@ html[lang="en"] .task-buttons:not(.task-buttons-one) { grid-template-columns: 1f
   font-weight: 600;
   background-color: rgba(13, 17, 23, 0.85);
 }
+
+/* The clock (alert to the FC): a quiet round button, held 2 seconds; the ring fills as it is held */
+.mm-clock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--border-color); background: #161b22; color: var(--text-main); display: grid; place-items: center; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mm-clock[hidden] { display: none; }
+.mm-clock-ring { position: absolute; inset: -1px; width: 62px; height: 62px; transform: rotate(-90deg); }
+.mm-ring-bg { fill: none; stroke: transparent; stroke-width: 4; }
+.mm-ring-fill { fill: none; stroke: #f85149; stroke-width: 4; stroke-dasharray: 182.2; stroke-dashoffset: 182.2; stroke-linecap: round; }
+.mm-clock.mm-holding { background: #2d1416; color: #f85149; }
+.mm-sent { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1.5rem; background: #7f1d1d; color: #fff; }
+.mm-sent[hidden] { display: none; }
+.mm-sent.mm-acked { background: #065f46; }
+.mm-sent.mm-ended { background: #1f2937; }
+.mm-sent-card { width: 100%; max-width: 340px; text-align: center; }
+.mm-sent-circle { width: 200px; height: 200px; margin: 0 auto; border-radius: 50%; background: #ef4444; display: grid; place-items: center; font-size: 3rem; font-weight: 900; animation: mmpulse 1.2s infinite; }
+.mm-acked .mm-sent-circle { background: #10b981; animation: none; }
+.mm-ended .mm-sent-circle, .mm-failed .mm-sent-circle, .mm-timeout .mm-sent-circle { animation: none; }
+.mm-ended .mm-sent-circle { background: #6b7280; }
+@keyframes mmpulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 40px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+.mm-sent-line { margin-top: 1rem; font-size: 0.9rem; opacity: 0.85; }
+.mm-sent-line:empty { display: none; }
+.mm-sent-state { margin-top: 1rem; font-size: 1.1rem; font-weight: 800; }
+.mm-sent-call { display: block; margin-top: 0.75rem; padding: 0.9rem; border-radius: 14px; background: #fff; color: #7f1d1d; font-weight: 900; text-decoration: none; }
+.mm-sent-retry, .mm-sent-end { display: block; width: 100%; margin-top: 0.75rem; padding: 0.75rem; border-radius: 14px; font: inherit; font-weight: 700; }
+.mm-sent-retry { background: #fff; color: #7f1d1d; border: 0; }
+.mm-sent-retry[hidden] { display: none; }
+.mm-sent-end { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, 0.5); }
