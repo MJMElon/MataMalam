@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-16b';
+const APP_VERSION = '2026-12-16c';
 
 let activeStream = null;
 
@@ -4059,7 +4059,9 @@ function mmText(key) {
     call: bm ? 'Telefon FC' : 'Call FC',
     retry: bm ? 'Cuba lagi' : 'Try again',
     close: bm ? 'Tutup' : 'Close',
-    end: bm ? 'Tamat' : 'End'
+    end: bm ? 'Tamat' : 'End',
+    all: bm ? 'Beritahu semua nurseri' : 'Tell every nursery',
+    waitingAll: bm ? 'Memberitahu semua nurseri…' : 'Telling every nursery…'
   };
   return t[key] || key;
 }
@@ -4101,9 +4103,13 @@ function mmDrawPhones(list) {
   box.innerHTML = '';
   (list || []).forEach(n => {
     const a = document.createElement('a');
-    a.className = 'mm-sent-call';
+    a.className = 'mm-act-btn mm-act-call';
     a.href = 'tel:' + n;
-    a.textContent = '\u{1F4DE} ' + mmText('call') + ' ' + n;
+    a.title = n;
+    a.innerHTML = '<span class="mm-act-ring"><svg viewBox="0 0 24 24" aria-hidden="true">'
+      + '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'
+      + '</svg></span><span class="mm-act-label"></span>';
+    a.querySelector('.mm-act-label').textContent = mmText('call');
     box.appendChild(a);
   });
 }
@@ -4119,7 +4125,7 @@ function mmShowSent(state) {
   document.getElementById('mm-sent-line').textContent =
     state.kind === 'failed' ? '' : [mmText('sent'), when].filter(Boolean).join(' · ');
   const words = {
-    waiting: mmText('waiting'),
+    waiting: state.wide ? mmText('waitingAll') : mmText('waiting'),
     acked: '✓ ' + (state.acked_name || '') + ': ' + mmText('coming'),
     failed: mmText('notSent'),
     timeout: mmText('noAnswer'),
@@ -4132,8 +4138,58 @@ function mmShowSent(state) {
   retry.hidden = state.kind !== 'failed';
   retry.textContent = mmText('retry');
   const end = document.getElementById('mm-sent-end');
-  end.textContent = state.kind === 'waiting' ? mmText('end') : mmText('close');
+  document.getElementById('mm-sent-end-label').textContent = state.kind === 'waiting' ? mmText('end') : mmText('close');
   end.onclick = () => mmEndOrClose(state);
+  // Tell every nursery: held 2 s like the clock. Kept after the FC presses OK, so the guard can
+  // still bring the others in. Not offered when nothing was sent, or when everyone is already told.
+  const all = document.getElementById('mm-sent-all');
+  all.hidden = !state.id || state.kind === 'failed' || state.kind === 'ended' || (state.kind === 'waiting' && state.wide);
+  document.getElementById('mm-sent-all-label').textContent = mmText('all');
+  mmAllState = state;
+}
+
+let mmAllState = null;
+async function mmTellAll() {
+  const session = getSession();
+  const state = mmAllState;
+  if (!session || !state || !state.id) return;
+  try { navigator.vibrate && navigator.vibrate(200); } catch (err) {}
+  if (!navigator.onLine) { mmShowSent({ kind: 'failed' }); return; }
+  try {
+    const id = await rpc('mm_alert_wide', { p_token: session.token, p_id: state.id }, 8000);
+    localStorage.setItem(MM_OPEN_KEY, String(id));
+    mmShowSent({ kind: 'waiting', id, wide: true, location: state.location, phones: state.phones,
+      at: id === state.id ? state.at : new Date().toISOString() });
+    mmWatch(id);
+  } catch (err) {
+    mmShowSent({ kind: 'failed' });
+  }
+}
+
+function mmSetupTellAll() {
+  const btn = document.getElementById('mm-sent-all');
+  const fill = document.getElementById('mm-all-fill');
+  if (!btn || btn.dataset.ready) return;
+  btn.dataset.ready = '1';
+  let timer = null;
+  const reset = () => {
+    clearTimeout(timer); timer = null;
+    fill.style.transition = 'none';
+    fill.style.strokeDashoffset = '207.3';
+    btn.classList.remove('mm-holding');
+  };
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (timer) return;
+    btn.classList.add('mm-holding');
+    void fill.getBoundingClientRect();
+    fill.style.transition = `stroke-dashoffset ${MM_HOLD_MS}ms linear`;
+    fill.style.strokeDashoffset = '0';
+    timer = setTimeout(() => { reset(); mmTellAll(); }, MM_HOLD_MS);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, reset));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  reset();
 }
 
 async function mmEndOrClose(state) {
@@ -4163,7 +4219,7 @@ function mmWatch(id) {
       const a = await rpc('mm_alert_status', { p_token: session.token, p_id: id }, 8000);
       if (!a) return;
       const kind = mmKindOf(a);
-      mmShowSent({ kind, id, location: a.location, at: a.raised_at, acked_name: a.acked_name, phones: a.phones });
+      mmShowSent({ kind, id, location: a.location, at: a.raised_at, acked_name: a.acked_name, phones: a.phones, wide: !!a.wide });
       if (kind !== 'waiting') { clearInterval(mmPollTimer); mmPollTimer = null; localStorage.removeItem(MM_OPEN_KEY); }
     } catch (err) { /* no signal for a moment: keep what is on screen */ }
   };
@@ -4237,6 +4293,7 @@ function mmSetupClock() {
   ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, reset));
   btn.addEventListener('contextmenu', e => e.preventDefault());
   document.getElementById('mm-sent-retry').addEventListener('click', () => mmRaise());
+  mmSetupTellAll();
   reset();
   mmShowClock();
   // An alert this phone raised and has not seen finish: show it again
