@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=2026-12-16b">
+  <link rel="stylesheet" href="styles.css?v=2026-12-16c">
 </head>
 <body>
   <!-- Entry splash: shown for about one second when Mata Malam is opened (once per tab), tap to skip.
@@ -327,12 +327,24 @@
       <div class="mm-sent-circle" id="mm-sent-circle"></div>
       <div class="mm-sent-line" id="mm-sent-line"></div>
       <div class="mm-sent-state" id="mm-sent-state"></div>
-      <div id="mm-sent-phones"></div>
       <button type="button" class="mm-sent-retry" id="mm-sent-retry" hidden>Cuba lagi</button>
-      <button type="button" class="mm-sent-end" id="mm-sent-end">Tamat</button>
+      <div class="mm-act">
+        <button type="button" class="mm-act-btn mm-act-end" id="mm-sent-end">
+          <span class="mm-act-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+          <span class="mm-act-label" id="mm-sent-end-label">Tamat</span>
+        </button>
+        <span id="mm-sent-phones" class="mm-act-phones"></span>
+        <button type="button" class="mm-act-btn mm-act-all" id="mm-sent-all" hidden>
+          <span class="mm-act-ring">
+            <svg class="mm-act-hold" viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="33" id="mm-all-fill"/></svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></svg>
+          </span>
+          <span class="mm-act-label" id="mm-sent-all-label">Beritahu semua nurseri</span>
+        </button>
+      </div>
     </div>
   </div>
 
-  <script src="app.js?v=2026-12-16b"></script>
+  <script src="app.js?v=2026-12-16c"></script>
 </body>
 </html>
