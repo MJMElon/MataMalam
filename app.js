@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-16a';
+const APP_VERSION = '2026-12-16b';
 
 let activeStream = null;
 
@@ -4087,6 +4087,7 @@ function mmShowClock() {
   const btn = document.getElementById('mm-clock');
   if (!btn) return;
   btn.hidden = !session || !!session.staff || !mmMe().name;
+  mmLiftClock();
 }
 
 function mmClockTime(at) {
@@ -4198,6 +4199,18 @@ async function mmRaise() {
     mmShowSent({ kind: 'failed' });
   }
 }
+
+/* The clock never sits on the footer: once the footer line scrolls into view the clock rises with it and stays above the line */
+function mmLiftClock() {
+  const btn = document.getElementById('mm-clock');
+  const foot = document.querySelector('footer');
+  if (!btn || !foot || btn.hidden) return;
+  const top = foot.getBoundingClientRect().top;
+  const over = window.innerHeight - top;
+  btn.style.bottom = over > 0 ? (over + 12) + 'px' : '';
+}
+window.addEventListener('scroll', mmLiftClock, { passive: true });
+window.addEventListener('resize', mmLiftClock);
 
 function mmSetupClock() {
   const btn = document.getElementById('mm-clock');
