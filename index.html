@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=2026-12-10a">
+  <link rel="stylesheet" href="styles.css?v=2026-12-16a">
 </head>
 <body>
   <!-- Entry splash: shown for about one second when Mata Malam is opened (once per tab), tap to skip.
@@ -316,6 +316,23 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="app.js?v=2026-12-10a"></script>
+  <!-- The clock: hold 2 seconds to tell the FC and the office, without a word on the screen saying why.
+       mmClock* in app.js. Drawn only for a worker (a staff account opened from the FC Portal cannot raise one). -->
+  <button type="button" class="mm-clock" id="mm-clock" aria-label="Jam" hidden>
+    <svg class="mm-clock-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="mm-ring-bg"/><circle cx="32" cy="32" r="29" class="mm-ring-fill" id="mm-ring-fill"/></svg>
+    <svg class="mm-clock-face" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+  </button>
+  <div class="mm-sent" id="mm-sent" hidden>
+    <div class="mm-sent-card">
+      <div class="mm-sent-circle" id="mm-sent-circle"></div>
+      <div class="mm-sent-line" id="mm-sent-line"></div>
+      <div class="mm-sent-state" id="mm-sent-state"></div>
+      <div id="mm-sent-phones"></div>
+      <button type="button" class="mm-sent-retry" id="mm-sent-retry" hidden>Cuba lagi</button>
+      <button type="button" class="mm-sent-end" id="mm-sent-end">Tamat</button>
+    </div>
+  </div>
+
+  <script src="app.js?v=2026-12-16a"></script>
 </body>
 </html>

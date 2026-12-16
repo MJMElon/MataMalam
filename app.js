@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-10a';
+const APP_VERSION = '2026-12-16a';
 
 let activeStream = null;
 
@@ -4034,3 +4034,206 @@ window.onload = function() {
   checkForUpdate();
   startSession();
 };
+
+// ── The clock: an alert to the FC and the office ──
+// Held for 2 seconds it raises an alert in the AI System (mm_alert_raise); the AI System tells the
+// FC, the Assistant FC, the workers of this nursery and the office list by phone notification, and
+// after a few minutes with no answer every nursery. Nothing on the screen says why: the screen
+// shows the nursery and who is coming, and the FC numbers to ring. With no signal the alert cannot
+// go, and the screen says so at once and offers the numbers. The rules: RUN_ME_mata_malam_alert.sql
+// in the office repository.
+const MM_HOLD_MS = 2000;
+const MM_ME_KEY = 'mata_malam_alert_me';
+const MM_OPEN_KEY = 'mata_malam_alert_open';
+let mmPollTimer = null;
+
+function mmText(key) {
+  const bm = currentLang === 'BM';
+  const t = {
+    sent: bm ? 'Dihantar' : 'Sent',
+    waiting: bm ? 'Menunggu FC…' : 'Waiting for FC…',
+    coming: 'OK',
+    notSent: bm ? 'Belum dihantar. Tiada talian.' : 'Not sent. No signal.',
+    noAnswer: bm ? 'Tiada jawapan. Telefon FC.' : 'No answer. Call the FC.',
+    ended: bm ? 'Tamat' : 'Ended',
+    call: bm ? 'Telefon FC' : 'Call FC',
+    retry: bm ? 'Cuba lagi' : 'Try again',
+    close: bm ? 'Tutup' : 'Close',
+    end: bm ? 'Tamat' : 'End'
+  };
+  return t[key] || key;
+}
+
+function mmMe() {
+  try { return JSON.parse(localStorage.getItem(MM_ME_KEY) || 'null') || {}; } catch (err) { return {}; }
+}
+
+// Kept on the phone so the numbers are there with no signal. A database without the alert
+// functions answers nothing and the clock simply stays hidden.
+async function mmLoadMe() {
+  const session = getSession();
+  if (!session || session.staff) return;
+  try {
+    const me = await rpc('mm_alert_me', { p_token: session.token }, 8000);
+    if (me) localStorage.setItem(MM_ME_KEY, JSON.stringify(me));
+  } catch (err) {
+    if (err && err.refused && /mm_alert_me/.test(err.message || '')) localStorage.removeItem(MM_ME_KEY);
+  }
+  mmShowClock();
+}
+
+function mmShowClock() {
+  const session = getSession();
+  const btn = document.getElementById('mm-clock');
+  if (!btn) return;
+  btn.hidden = !session || !!session.staff || !mmMe().name;
+}
+
+function mmClockTime(at) {
+  try {
+    return new Date(at).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch (err) { return ''; }
+}
+
+function mmDrawPhones(list) {
+  const box = document.getElementById('mm-sent-phones');
+  box.innerHTML = '';
+  (list || []).forEach(n => {
+    const a = document.createElement('a');
+    a.className = 'mm-sent-call';
+    a.href = 'tel:' + n;
+    a.textContent = '\u{1F4DE} ' + mmText('call') + ' ' + n;
+    box.appendChild(a);
+  });
+}
+
+function mmShowSent(state) {
+  const me = mmMe();
+  const box = document.getElementById('mm-sent');
+  const circle = document.getElementById('mm-sent-circle');
+  box.hidden = false;
+  box.className = 'mm-sent mm-' + state.kind;
+  circle.textContent = state.location || me.location || '?';
+  const when = state.at ? mmClockTime(state.at) : '';
+  document.getElementById('mm-sent-line').textContent =
+    state.kind === 'failed' ? '' : [mmText('sent'), when].filter(Boolean).join(' · ');
+  const words = {
+    waiting: mmText('waiting'),
+    acked: '✓ ' + (state.acked_name || '') + ': ' + mmText('coming'),
+    failed: mmText('notSent'),
+    timeout: mmText('noAnswer'),
+    ended: mmText('ended')
+  };
+  document.getElementById('mm-sent-state').textContent = words[state.kind] || '';
+  // The numbers: always while it is going or failed, so the guard never has to look for them
+  mmDrawPhones(state.kind === 'acked' || state.kind === 'ended' ? [] : (state.phones || me.phones || []));
+  const retry = document.getElementById('mm-sent-retry');
+  retry.hidden = state.kind !== 'failed';
+  retry.textContent = mmText('retry');
+  const end = document.getElementById('mm-sent-end');
+  end.textContent = state.kind === 'waiting' ? mmText('end') : mmText('close');
+  end.onclick = () => mmEndOrClose(state);
+}
+
+async function mmEndOrClose(state) {
+  const session = getSession();
+  if (state.kind === 'waiting' && state.id && session) {
+    try { await rpc('mm_alert_end', { p_token: session.token, p_id: state.id }, 8000); } catch (err) {}
+  }
+  clearInterval(mmPollTimer); mmPollTimer = null;
+  localStorage.removeItem(MM_OPEN_KEY);
+  document.getElementById('mm-sent').hidden = true;
+}
+
+function mmKindOf(a) {
+  if (!a) return 'waiting';
+  if (a.status === 'acked') return 'acked';
+  if (a.status === 'timeout') return 'timeout';
+  if (a.status === 'ended') return 'ended';
+  return 'waiting';
+}
+
+function mmWatch(id) {
+  clearInterval(mmPollTimer);
+  const read = async () => {
+    const session = getSession();
+    if (!session) return;
+    try {
+      const a = await rpc('mm_alert_status', { p_token: session.token, p_id: id }, 8000);
+      if (!a) return;
+      const kind = mmKindOf(a);
+      mmShowSent({ kind, id, location: a.location, at: a.raised_at, acked_name: a.acked_name, phones: a.phones });
+      if (kind !== 'waiting') { clearInterval(mmPollTimer); mmPollTimer = null; localStorage.removeItem(MM_OPEN_KEY); }
+    } catch (err) { /* no signal for a moment: keep what is on screen */ }
+  };
+  read();
+  mmPollTimer = setInterval(read, 4000);
+}
+
+function mmPosition() {
+  return new Promise(resolve => {
+    if (!navigator.geolocation) return resolve(null);
+    const done = setTimeout(() => resolve(null), 1500);
+    navigator.geolocation.getCurrentPosition(
+      p => { clearTimeout(done); resolve(p.coords); },
+      () => { clearTimeout(done); resolve(null); },
+      { enableHighAccuracy: false, maximumAge: 120000, timeout: 1500 });
+  });
+}
+
+async function mmRaise() {
+  const session = getSession();
+  if (!session) return;
+  try { navigator.vibrate && navigator.vibrate(200); } catch (err) {}
+  if (!navigator.onLine) { mmShowSent({ kind: 'failed' }); return; }
+  const c = await mmPosition();
+  try {
+    const id = await rpc('mm_alert_raise', {
+      p_token: session.token, p_lat: c ? c.latitude : null, p_lng: c ? c.longitude : null
+    }, 8000);
+    localStorage.setItem(MM_OPEN_KEY, String(id));
+    mmShowSent({ kind: 'waiting', id, at: new Date().toISOString() });
+    mmWatch(id);
+  } catch (err) {
+    mmShowSent({ kind: 'failed' });
+  }
+}
+
+function mmSetupClock() {
+  const btn = document.getElementById('mm-clock');
+  const fill = document.getElementById('mm-ring-fill');
+  if (!btn || btn.dataset.ready) return;
+  btn.dataset.ready = '1';
+  let timer = null;
+  const reset = () => {
+    clearTimeout(timer); timer = null;
+    fill.style.transition = 'none';
+    fill.style.strokeDashoffset = '182.2';
+    btn.classList.remove('mm-holding');
+  };
+  const start = e => {
+    e.preventDefault();
+    if (timer) return;
+    btn.classList.add('mm-holding');
+    void fill.getBoundingClientRect();
+    fill.style.transition = `stroke-dashoffset ${MM_HOLD_MS}ms linear`;
+    fill.style.strokeDashoffset = '0';
+    timer = setTimeout(() => { reset(); mmRaise(); }, MM_HOLD_MS);
+  };
+  btn.addEventListener('pointerdown', start);
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, reset));
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+  document.getElementById('mm-sent-retry').addEventListener('click', () => mmRaise());
+  reset();
+  mmShowClock();
+  // An alert this phone raised and has not seen finish: show it again
+  const open = Number(localStorage.getItem(MM_OPEN_KEY) || 0);
+  if (open && getSession()) mmWatch(open);
+}
+
+(function mmBoot() {
+  const go = () => { mmSetupClock(); mmLoadMe(); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go);
+  else go();
+  window.addEventListener('online', mmLoadMe);
+})();
