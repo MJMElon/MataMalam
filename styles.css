@@ -2778,13 +2778,19 @@ html[lang="en"] .task-buttons:not(.task-buttons-one) { grid-template-columns: 1f
   background-color: rgba(13, 17, 23, 0.85);
 }
 
-/* The clock (alert to the FC): a quiet round button, held 2 seconds; the ring fills as it is held */
-.mm-clock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--border-color); background: #161b22; color: var(--text-main); display: grid; place-items: center; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* The alarm button (alert to the FC): a white round button, red while held, with a warning triangle, held 2 seconds; the ring fills as it is held */
+.mm-clock { position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40; width: 60px; height: 60px; border-radius: 50%; border: 2px solid #fff; background: #fff; color: #dc2626; display: grid; place-items: center; padding: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.15), 0 6px 16px rgba(0, 0, 0, 0.45); }
 .mm-clock[hidden] { display: none; }
-.mm-clock-ring { position: absolute; inset: -1px; width: 62px; height: 62px; transform: rotate(-90deg); }
+.mm-clock-ring { position: absolute; inset: -2px; width: 60px; height: 60px; transform: rotate(-90deg); }
 .mm-ring-bg { fill: none; stroke: transparent; stroke-width: 4; }
-.mm-ring-fill { fill: none; stroke: #f85149; stroke-width: 4; stroke-dasharray: 182.2; stroke-dashoffset: 182.2; stroke-linecap: round; }
-.mm-clock.mm-holding { background: #2d1416; color: #f85149; }
+.mm-ring-fill { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 182.2; stroke-dashoffset: 182.2; stroke-linecap: round; }
+.mm-tri { fill: #dc2626; stroke: #dc2626; stroke-width: 1; stroke-linejoin: round; }
+.mm-bang { fill: none; stroke: #fff; stroke-width: 2.3; stroke-linecap: round; }
+.mm-dot { fill: #fff; }
+.mm-clock.mm-holding { background: #dc2626; border-color: #dc2626; box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.3), 0 6px 16px rgba(0, 0, 0, 0.45); }
+.mm-clock.mm-holding .mm-tri { fill: #fff; stroke: #fff; }
+.mm-clock.mm-holding .mm-bang { stroke: #dc2626; }
+.mm-clock.mm-holding .mm-dot { fill: #dc2626; }
 .mm-sent { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1.5rem; background: #7f1d1d; color: #fff; }
 .mm-sent[hidden] { display: none; }
 .mm-sent.mm-acked { background: #065f46; }
