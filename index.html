@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#161b22">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="styles.css?v=2026-12-16c">
+  <link rel="stylesheet" href="styles.css?v=2026-12-17a">
 </head>
 <body>
   <!-- Entry splash: shown for about one second when Mata Malam is opened (once per tab), tap to skip.
@@ -318,9 +318,9 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <!-- The clock: hold 2 seconds to tell the FC and the office, without a word on the screen saying why.
        mmClock* in app.js. Drawn only for a worker (a staff account opened from the FC Portal cannot raise one). -->
-  <button type="button" class="mm-clock" id="mm-clock" aria-label="Jam" hidden>
+  <button type="button" class="mm-clock" id="mm-clock" aria-label="Amaran" hidden>
     <svg class="mm-clock-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" class="mm-ring-bg"/><circle cx="32" cy="32" r="29" class="mm-ring-fill" id="mm-ring-fill"/></svg>
-    <svg class="mm-clock-face" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+    <svg class="mm-clock-face" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path class="mm-tri" d="M10.3 3.9a2 2 0 0 1 3.4 0l7.9 13.6a2 2 0 0 1-1.7 3H4.1a2 2 0 0 1-1.7-3z"/><path class="mm-bang" d="M12 9.2v4.6"/><circle class="mm-dot" cx="12" cy="16.9" r="1.15"/></svg>
   </button>
   <div class="mm-sent" id="mm-sent" hidden>
     <div class="mm-sent-card">
@@ -345,6 +345,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=2026-12-16c"></script>
+  <script src="app.js?v=2026-12-17a"></script>
 </body>
 </html>
