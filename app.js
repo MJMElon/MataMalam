@@ -1,5 +1,5 @@
 // App version: keep in step with version.json and the ?v= tags in index.html when publishing
-const APP_VERSION = '2026-12-17a';
+const APP_VERSION = '2026-12-19a';
 
 let activeStream = null;
 
@@ -2408,12 +2408,29 @@ function openVideoViewer(log) {
     document.body.appendChild(box);
   }
   const video = box.querySelector('video');
+  let note = box.querySelector('.video-viewer-none');
+  if (!note) {
+    note = document.createElement('div');
+    note.className = 'video-viewer-none';
+    box.appendChild(note);
+  }
+  note.hidden = true;
+  video.hidden = false;
   box.hidden = false;
+  // Nothing on this phone and nothing in the office: say so, never an empty player
+  const none = () => {
+    video.hidden = true;
+    note.textContent = currentLang === 'BM'
+      ? 'Video ini belum sampai ke pejabat. Ia hanya ada dalam telefon pengawal yang merakamnya.'
+      : 'This video has not reached the office. It is only on the phone of the guard who recorded it.';
+    note.hidden = false;
+  };
+  const play = src => { video.src = src; video.play().catch(() => {}); };
   loadPhoto(log.id).then(blob => {
-    if (blob) { video.src = URL.createObjectURL(blob); }
-    else if (log.videoUrl) video.src = log.videoUrl;
-    video.play().catch(() => {});
-  }).catch(() => { if (log.videoUrl) { video.src = log.videoUrl; video.play().catch(() => {}); } });
+    if (blob) play(URL.createObjectURL(blob));
+    else if (log.videoUrl) play(log.videoUrl);
+    else none();
+  }).catch(() => { if (log.videoUrl) play(log.videoUrl); else none(); });
 }
 function closeVideoViewer() {
   const box = document.getElementById('video-viewer');
@@ -3704,7 +3721,9 @@ function pendingLogs() {
   const session = getSession();
   return getLogs().filter(log =>
     (log.status === 'completed' || log.status === 'no_patrol') && log.id && !log.remote &&
-    (log.rev || 0) !== log.syncedRev &&
+    ((log.rev || 0) !== log.syncedRev ||
+     // A Cannot Patrol sent before videos could be uploaded: send it again with its video, once
+     (log.status === 'no_patrol' && !log.videoUrl && !log.videoGone)) &&
     (!log.workerId || (session && log.workerId === session.worker.id)));
 }
 
@@ -3758,7 +3777,8 @@ async function pushLog(session, log) {
         status: 'no_patrol', reason: log.reason || '', videoUrl, patrolOpen: false
       }
     }, 30000);
-    markLog(log.id, { syncedRev: rev, syncError: '' });
+    // No video on this phone to send: do not ask again on every sync
+    markLog(log.id, videoUrl ? { syncedRev: rev, syncError: '' } : { syncedRev: rev, syncError: '', videoGone: true });
     return;
   }
   const photoUrl = log.photoUrl || await uploadLogPhoto(session, log);
