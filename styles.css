@@ -2821,3 +2821,9 @@ html[lang="en"] .task-buttons:not(.task-buttons-one) { grid-template-columns: 1f
 .mm-act-all.mm-holding .mm-act-ring { transform: scale(1.08); }
 .mm-act-ring svg.mm-act-hold { position: absolute; inset: -3px; width: 70px; height: 70px; transform: rotate(-90deg); stroke-width: 4; stroke: #fff; }
 .mm-act-hold circle { stroke-dasharray: 207.3; stroke-dashoffset: 207.3; }
+
+/* Video viewer: a Cannot Patrol whose video is on no device the viewer can reach */
+.video-viewer-none {
+  max-width: 420px; margin: auto; padding: 22px 24px; border-radius: 14px;
+  background: #1f2937; color: #f3f4f6; font-size: 15px; line-height: 1.5; text-align: center;
+}
